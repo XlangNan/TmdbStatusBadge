@@ -246,13 +246,13 @@
     "C:\\Users\\向南\\.nuget\\packages\\": {}
   },
   "project": {
-    "version": "1.2.3",
+    "version": "1.4.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\向南\\Downloads\\TmdbStatusBadge14\\TmdbStatusBadge\\TmdbStatusBadge.csproj",
+      "projectUniqueName": "C:\\Users\\向南\\Downloads\\TmdbStatusBadge17\\TmdbStatusBadge\\TmdbStatusBadge.csproj",
       "projectName": "TmdbStatusBadge",
-      "projectPath": "C:\\Users\\向南\\Downloads\\TmdbStatusBadge14\\TmdbStatusBadge\\TmdbStatusBadge.csproj",
+      "projectPath": "C:\\Users\\向南\\Downloads\\TmdbStatusBadge17\\TmdbStatusBadge\\TmdbStatusBadge.csproj",
       "packagesPath": "C:\\Users\\向南\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\向南\\Downloads\\TmdbStatusBadge14\\TmdbStatusBadge\\obj\\",
+      "outputPath": "C:\\Users\\向南\\Downloads\\TmdbStatusBadge17\\TmdbStatusBadge\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\向南\\AppData\\Roaming\\NuGet\\NuGet.Config"

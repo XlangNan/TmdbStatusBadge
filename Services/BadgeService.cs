@@ -28,11 +28,34 @@ namespace TmdbStatusBadge.Services
     }
 
     /// <summary>
+    /// 地区标签。根据 TMDB 返回的出品国家（origin_country）粗略归类，
+    /// 判断不出来或者不在这三类里的，归为 Unknown，不会贴地区标签。
+    /// </summary>
+    public enum RegionTag
+    {
+        Unknown = 0,
+        /// <summary>国产：中国大陆/香港/澳门/台湾</summary>
+        Domestic = 1,
+        /// <summary>日韩</summary>
+        EastAsia = 2,
+        /// <summary>欧美</summary>
+        Western = 3
+    }
+
+    /// <summary>
     /// 一部剧的状态总览，给"剧集状态管理"页面展示用。
     /// AutoStatus 是插件自动判断出来的结果；Override 是用户手动强制指定的结果（没设置就是 null）；
     /// EffectiveStatus 是最终生效的结果（Override 优先，没设置才用 AutoStatus）。
     /// </summary>
-    public record SeriesStatusOverview(Guid SeriesId, string Name, BadgeStatus AutoStatus, BadgeStatus? Override, BadgeStatus EffectiveStatus);
+    public record SeriesStatusOverview(
+        Guid SeriesId,
+        string Name,
+        BadgeStatus AutoStatus,
+        BadgeStatus? Override,
+        BadgeStatus EffectiveStatus,
+        RegionTag AutoRegion,
+        RegionTag? RegionOverride,
+        RegionTag EffectiveRegion);
 
     /// <summary>
     /// 核心业务逻辑：
@@ -54,6 +77,8 @@ namespace TmdbStatusBadge.Services
         private readonly IFileSystem _fileSystem;
         private readonly string _statusFilePath;
         private readonly string _overrideFilePath;
+        private readonly string _regionFilePath;
+        private readonly string _regionOverrideFilePath;
         private readonly object _fileLock = new();
 
         // SeriesId -> 自动判定结果
@@ -61,6 +86,12 @@ namespace TmdbStatusBadge.Services
 
         // SeriesId -> 用户手动强制指定的结果（优先级比自动判定高）
         private readonly ConcurrentDictionary<Guid, BadgeStatus> _overrideMap = new();
+
+        // SeriesId -> 地区标签（国产/日韩/欧美），跟完结状态一样落盘持久化
+        private readonly ConcurrentDictionary<Guid, RegionTag> _regionMap = new();
+
+        // SeriesId -> 用户手动强制指定的地区标签（优先级比自动判定高）
+        private readonly ConcurrentDictionary<Guid, RegionTag> _regionOverrideMap = new();
 
         public BadgeService(Plugin plugin, ILibraryManager libraryManager, ILogger logger, IApplicationPaths applicationPaths, IFileSystem fileSystem)
         {
@@ -74,9 +105,44 @@ namespace TmdbStatusBadge.Services
             Directory.CreateDirectory(dataDir);
             _statusFilePath = Path.Combine(dataDir, "status.json");
             _overrideFilePath = Path.Combine(dataDir, "overrides.json");
+            _regionFilePath = Path.Combine(dataDir, "regions.json");
+            _regionOverrideFilePath = Path.Combine(dataDir, "region_overrides.json");
 
             LoadMapFromDisk(_statusFilePath, _statusMap, "自动判定状态");
             LoadMapFromDisk(_overrideFilePath, _overrideMap, "手动覆盖状态");
+            LoadMapFromDisk(_regionFilePath, _regionMap, "地区标签");
+            LoadMapFromDisk(_regionOverrideFilePath, _regionOverrideMap, "手动覆盖地区标签");
+        }
+
+        /// <summary>
+        /// 供 IImageEnhancer 读取的最终生效地区标签：手动覆盖优先，没设置过覆盖才用自动判定的结果。
+        /// </summary>
+        public RegionTag GetRegion(Guid seriesId)
+        {
+            if (_regionOverrideMap.TryGetValue(seriesId, out var overrideRegion))
+            {
+                return overrideRegion;
+            }
+
+            return _regionMap.TryGetValue(seriesId, out var region) ? region : RegionTag.Unknown;
+        }
+
+        /// <summary>
+        /// 设置/清除某一部剧的手动覆盖地区标签。region 传 null 表示"恢复自动判断"，清掉覆盖。
+        /// </summary>
+        public void SetRegionOverride(Guid seriesId, RegionTag? region)
+        {
+            if (region == null)
+            {
+                _regionOverrideMap.TryRemove(seriesId, out _);
+            }
+            else
+            {
+                _regionOverrideMap[seriesId] = region.Value;
+            }
+
+            SaveMapToDisk(_regionOverrideFilePath, _regionOverrideMap);
+            NotifyImageChanged(seriesId);
         }
 
         /// <summary>
@@ -203,13 +269,18 @@ namespace TmdbStatusBadge.Services
                     var auto = _statusMap.TryGetValue(s.Id, out var a) ? a : BadgeStatus.Unknown;
                     BadgeStatus? overrideStatus = _overrideMap.TryGetValue(s.Id, out var o) ? o : null;
                     var effective = overrideStatus ?? auto;
-                    return new SeriesStatusOverview(s.Id, s.Name, auto, overrideStatus, effective);
+
+                    var autoRegion = _regionMap.TryGetValue(s.Id, out var r) ? r : RegionTag.Unknown;
+                    RegionTag? overrideRegion = _regionOverrideMap.TryGetValue(s.Id, out var ro) ? ro : null;
+                    var effectiveRegion = overrideRegion ?? autoRegion;
+
+                    return new SeriesStatusOverview(s.Id, s.Name, auto, overrideStatus, effective, autoRegion, overrideRegion, effectiveRegion);
                 })
                 .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
         }
 
-        private void LoadMapFromDisk(string path, ConcurrentDictionary<Guid, BadgeStatus> target, string label)
+        private void LoadMapFromDisk<TEnum>(string path, ConcurrentDictionary<Guid, TEnum> target, string label) where TEnum : struct, Enum
         {
             try
             {
@@ -219,7 +290,7 @@ namespace TmdbStatusBadge.Services
                 }
 
                 var json = File.ReadAllText(path);
-                var saved = JsonSerializer.Deserialize<Dictionary<Guid, BadgeStatus>>(json);
+                var saved = JsonSerializer.Deserialize<Dictionary<Guid, TEnum>>(json);
                 if (saved == null)
                 {
                     return;
@@ -240,7 +311,7 @@ namespace TmdbStatusBadge.Services
             }
         }
 
-        private void SaveMapToDisk(string path, ConcurrentDictionary<Guid, BadgeStatus> source)
+        private void SaveMapToDisk<TEnum>(string path, ConcurrentDictionary<Guid, TEnum> source) where TEnum : struct, Enum
         {
             try
             {
@@ -259,23 +330,53 @@ namespace TmdbStatusBadge.Services
             }
         }
 
+        // SeriesId -> 上一次真正入队检测的时间，用来做"防抖"
+        private readonly ConcurrentDictionary<Guid, DateTime> _lastEnqueuedAt = new();
+
+        // 防抖窗口：同一部剧在这段时间内被反复触发（比如一次性入库几十集），
+        // 只有第一次会真正排队检测，后面的直接跳过——避免大批量入库时
+        // 并发查询库数据库，和 Emby 自己正在写入新条目的操作抢资源。
+        private static readonly TimeSpan DebounceWindow = TimeSpan.FromSeconds(60);
+
         /// <summary>
         /// 事件触发的增量检测：传入 Episode 或 Series，都会定位到所属 Series 再处理。
         /// 用 Task.Run 丢到后台，不阻塞库扫描主线程。
         /// </summary>
         public void EnqueueIncrementalCheck(BaseItem item)
         {
-            Series? series = item switch
+            Series? series;
+
+            try
             {
-                Series s => s,
-                Episode ep => ep.Series,
-                _ => null
-            };
+                series = item switch
+                {
+                    Series s => s,
+                    Episode ep => ep.Series,
+                    _ => null
+                };
+            }
+            catch (Exception ex)
+            {
+                // 这一步是在调用方（Emby 的事件派发）的线程上同步执行的，
+                // 访问 item 的属性理论上不该抛异常，但保险起见还是兜一层，
+                // 绝不能让异常传回 Emby 自己的事件派发流程里。
+                _logger.ErrorException("[TmdbStatusBadge] 定位所属剧集失败，已忽略", ex);
+                return;
+            }
 
             if (series == null)
             {
                 return;
             }
+
+            var now = DateTime.UtcNow;
+            if (_lastEnqueuedAt.TryGetValue(series.Id, out var last) && now - last < DebounceWindow)
+            {
+                // 这部剧刚检测/排队过没多久，这次触发直接跳过，
+                // 避免同一部剧短时间内被连续触发几十次检测。
+                return;
+            }
+            _lastEnqueuedAt[series.Id] = now;
 
             _ = Task.Run(async () =>
             {
@@ -325,6 +426,7 @@ namespace TmdbStatusBadge.Services
             // 全量扫描结束后兜底存一次盘，保证磁盘文件和内存状态完全一致
             // （单个状态变化时也会存盘，这里是双重保险，防止中途有遗漏）。
             SaveMapToDisk(_statusFilePath, _statusMap);
+            SaveMapToDisk(_regionFilePath, _regionMap);
         }
 
         private async Task CheckSeriesAsync(Series series, CancellationToken cancellationToken)
@@ -385,8 +487,18 @@ namespace TmdbStatusBadge.Services
             // 额外调用 NotifyImageChanged，主动推一次，网格列表能立刻跟着变。
             _statusMap[series.Id] = newStatus;
 
+            // 地区标签：跟完结状态一起判断，但变化了不需要触发完整刷新那一套，
+            // 只是单独存一下盘、让角标图跟着重画（GetConfigurationCacheKey 会带上这个值）。
+            var newRegion = ClassifyRegion(detail);
+            var regionChanged = !_regionMap.TryGetValue(series.Id, out var oldRegion) || oldRegion != newRegion;
+            _regionMap[series.Id] = newRegion;
+            if (regionChanged)
+            {
+                SaveMapToDisk(_regionFilePath, _regionMap);
+            }
+
             _logger.Info($"[TmdbStatusBadge] {series.Name} 本地={localEpisodeCount} TMDB={tmdbRegularEpisodeCount} " +
-                         $"TMDB状态={detail.Status} => {newStatus}{(changed ? " (变化)" : "")}");
+                         $"TMDB状态={detail.Status} => {newStatus}{(changed ? " (变化)" : "")}，地区={newRegion}");
 
             if (changed)
             {
@@ -401,6 +513,51 @@ namespace TmdbStatusBadge.Services
                 var forceFullRefresh = newStatus == BadgeStatus.Ended;
                 NotifyImageChanged(series.Id, forceFullRefresh);
             }
+            else if (regionChanged)
+            {
+                // 状态没变但地区标签第一次算出来（比如刚入库还没判断过），
+                // 也得推一次通知，不然地区标签不会立刻显示出来。
+                NotifyImageChanged(series.Id);
+            }
+        }
+
+        /// <summary>
+        /// 根据 TMDB 返回的出品国家，粗略归到"国产 / 日韩 / 欧美"三类里的一类。
+        /// 国家列表参考了 MoviePilot 项目的 category.yaml 默认配置
+        /// （https://github.com/jxxghp/MoviePilot/blob/main/config/category.yaml），
+        /// 判断顺序也是"国产 -> 日韩 -> 欧美"依次匹配，第一个匹配上就用哪个。
+        ///
+        /// 注意 MoviePilot 原版配置里"日韩剧"这个分类实际上不止日本韩国，
+        /// 还把泰国(TH)、印度(IN)、新加坡(SG)、朝鲜(KP)都算进去了——
+        /// 本质是"国产、欧美之外的亚洲地区"都归到这个筐里，不是字面意义的"只有日本和韩国"。
+        /// 判断不出来（没有出品国家信息，或者不在这三类里）就归为 Unknown，不贴地区标签。
+        /// </summary>
+        private static RegionTag ClassifyRegion(TmdbTvDetail detail)
+        {
+            var countries = detail.OriginCountry;
+
+            var domesticCountries = new HashSet<string> { "CN", "TW", "HK" };
+            if (countries.Any(domesticCountries.Contains))
+            {
+                return RegionTag.Domestic;
+            }
+
+            var eastAsiaCountries = new HashSet<string> { "JP", "KP", "KR", "TH", "IN", "SG" };
+            if (countries.Any(eastAsiaCountries.Contains))
+            {
+                return RegionTag.EastAsia;
+            }
+
+            var westernCountries = new HashSet<string>
+            {
+                "US", "FR", "GB", "UK", "DE", "ES", "IT", "NL", "PT", "RU"
+            };
+            if (countries.Any(westernCountries.Contains))
+            {
+                return RegionTag.Western;
+            }
+
+            return RegionTag.Unknown;
         }
     }
 }

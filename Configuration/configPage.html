@@ -65,6 +65,40 @@
                 </div>
 
                 <div class="verticalSection" style="margin-top:1.5em;">
+                    <h3>地区标签（可选）</h3>
+                    <div class="fieldDescription">
+                        根据 TMDB 的出品国家信息，额外贴一个"国产 / 日韩 / 欧美"标签，
+                        跟完结状态角标是两个独立的标签，默认贴在不同角落不会重叠。
+                        判断不出地区（不在这三类常见地区里）的剧，不会贴这个标签。
+                    </div>
+                </div>
+
+                <div class="inputContainer">
+                    <label class="checkboxContainer">
+                        <input is="emby-checkbox" type="checkbox" id="EnableRegionTag" />
+                        <span>启用地区标签</span>
+                    </label>
+                </div>
+
+                <div class="inputContainer">
+                    <label for="RegionTagPosition">地区标签位置</label>
+                    <select is="emby-select" id="RegionTagPosition">
+                        <option value="0" selected>左上</option>
+                        <option value="1">右上</option>
+                        <option value="2">左下</option>
+                        <option value="3">右下</option>
+                    </select>
+                </div>
+
+                <div class="inputContainer">
+                    <label for="RegionTagScalePercent">地区标签宽度占海报宽度的百分比</label>
+                    <input is="emby-input" type="number" id="RegionTagScalePercent" min="10" max="80" />
+                    <div class="fieldDescription">
+                        默认 22。
+                    </div>
+                </div>
+
+                <div class="verticalSection" style="margin-top:1.5em;">
                     <h3>自定义角标图片（可选）</h3>
                     <div class="fieldDescription">
                         不上传就用插件自带的丝带样式。上传自己的图后，插件会直接把整张图

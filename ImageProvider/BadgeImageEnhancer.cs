@@ -46,6 +46,7 @@ namespace TmdbStatusBadge.ImageProvider
         {
             var plugin = Plugin.Instance;
             var status = plugin?.BadgeService.GetStatus(item.Id) ?? BadgeStatus.Unknown;
+            var region = plugin?.BadgeService.GetRegion(item.Id) ?? RegionTag.Unknown;
             var config = plugin?.Configuration;
 
             var position = config?.BadgePosition ?? 3;
@@ -66,7 +67,15 @@ namespace TmdbStatusBadge.ImageProvider
                 customPart = "_custom_" + ComputeShortHash(config?.CustomOngoingBadgeBase64 ?? string.Empty);
             }
 
-            return $"tmdbstatusbadge_{status}_{position}_{scale}_{pluginVersion}{customPart}";
+            var regionPart = string.Empty;
+            if (config?.EnableRegionTag ?? false)
+            {
+                var regionPosition = config?.RegionTagPosition ?? 0;
+                var regionScale = config?.RegionTagScalePercent ?? 22;
+                regionPart = $"_region_{region}_{regionPosition}_{regionScale}";
+            }
+
+            return $"tmdbstatusbadge_{status}_{position}_{scale}_{pluginVersion}{customPart}{regionPart}";
         }
 
         public ImageSize GetEnhancedImageSize(BaseItem item, ImageType imageType, int imageIndex, ImageSize originalImageSize)
@@ -86,21 +95,16 @@ namespace TmdbStatusBadge.ImageProvider
         public Task EnhanceImageAsync(BaseItem item, string inputFile, string outputFile, ImageType imageType, int imageIndex)
         {
             var plugin = Plugin.Instance;
+            var config = plugin?.Configuration;
             var status = plugin?.BadgeService.GetStatus(item.Id) ?? BadgeStatus.Unknown;
+            var region = plugin?.BadgeService.GetRegion(item.Id) ?? RegionTag.Unknown;
 
-            if (status == BadgeStatus.Unknown)
+            var showStatusBadge = status != BadgeStatus.Unknown;
+            var showRegionTag = (config?.EnableRegionTag ?? false) && region != RegionTag.Unknown;
+
+            if (!showStatusBadge && !showRegionTag)
             {
-                // 还没检测出结果，原样复制，不加角标
-                File.Copy(inputFile, outputFile, overwrite: true);
-                return Task.CompletedTask;
-            }
-
-            var position = plugin?.Configuration.BadgePosition ?? 3;
-
-            var badgeBitmap = GetBadgeBitmap(status, position);
-            if (badgeBitmap == null)
-            {
-                // 素材加载失败，保底：不影响海报正常显示
+                // 完结状态还没判断出来，地区标签也没开或者判断不出来，原样复制，不加任何角标
                 File.Copy(inputFile, outputFile, overwrite: true);
                 return Task.CompletedTask;
             }
@@ -112,14 +116,32 @@ namespace TmdbStatusBadge.ImageProvider
                 return Task.CompletedTask;
             }
 
-            var scalePercent = plugin?.Configuration.BadgeScalePercent ?? 26;
-
             using var surface = SKSurface.Create(new SKImageInfo(srcBitmap.Width, srcBitmap.Height));
             var canvas = surface.Canvas;
             canvas.Clear(SKColors.Transparent);
             canvas.DrawBitmap(srcBitmap, 0, 0);
 
-            DrawBadgeImage(canvas, srcBitmap.Width, srcBitmap.Height, badgeBitmap, position, scalePercent);
+            if (showStatusBadge)
+            {
+                var position = config?.BadgePosition ?? 3;
+                var scalePercent = config?.BadgeScalePercent ?? 26;
+                var badgeBitmap = GetBadgeBitmap(status, position);
+                if (badgeBitmap != null)
+                {
+                    DrawBadgeImage(canvas, srcBitmap.Width, srcBitmap.Height, badgeBitmap, position, scalePercent);
+                }
+            }
+
+            if (showRegionTag)
+            {
+                var regionPosition = config?.RegionTagPosition ?? 0;
+                var regionScalePercent = config?.RegionTagScalePercent ?? 22;
+                var regionBitmap = GetRegionBitmap(region);
+                if (regionBitmap != null)
+                {
+                    DrawBadgeImage(canvas, srcBitmap.Width, srcBitmap.Height, regionBitmap, regionPosition, regionScalePercent);
+                }
+            }
 
             using var image = surface.Snapshot();
             using var data = image.Encode(SKEncodedImageFormat.Png, 100);
@@ -208,6 +230,47 @@ namespace TmdbStatusBadge.ImageProvider
                 _ => "top_right"
             };
             var resourceName = $"TmdbStatusBadge.Assets.badge_{statusSlug}_{cornerSlug}.png";
+
+            return _badgeBitmapCache.GetOrAdd(resourceName, name =>
+            {
+                var assembly = Assembly.GetExecutingAssembly();
+                using var stream = assembly.GetManifestResourceStream(name);
+                if (stream == null)
+                {
+                    return null;
+                }
+
+                using var ms = new MemoryStream();
+                stream.CopyTo(ms);
+                return SKBitmap.Decode(ms.ToArray());
+            });
+        }
+
+        /// <summary>
+        /// 地区标签素材：国产/日韩/欧美各一张，不区分方向（不是丝带那种斜着的设计），
+        /// 随便贴哪个角落都一样，不需要像完结角标那样分四个角落各画一张。
+        /// </summary>
+        private static SKBitmap? GetRegionBitmap(RegionTag region)
+        {
+            if (region == RegionTag.Unknown)
+            {
+                return null;
+            }
+
+            var slug = region switch
+            {
+                RegionTag.Domestic => "domestic",
+                RegionTag.EastAsia => "eastasia",
+                RegionTag.Western => "western",
+                _ => null
+            };
+
+            if (slug == null)
+            {
+                return null;
+            }
+
+            var resourceName = $"TmdbStatusBadge.Assets.region_{slug}.png";
 
             return _badgeBitmapCache.GetOrAdd(resourceName, name =>
             {

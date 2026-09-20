@@ -12,11 +12,11 @@ using System.Reflection;
 
 [assembly: System.Reflection.AssemblyCompanyAttribute("TmdbStatusBadge")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Release")]
-[assembly: System.Reflection.AssemblyFileVersionAttribute("1.2.3.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.2.3.0")]
+[assembly: System.Reflection.AssemblyFileVersionAttribute("1.4.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.4.0.0")]
 [assembly: System.Reflection.AssemblyProductAttribute("TmdbStatusBadge")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TmdbStatusBadge")]
-[assembly: System.Reflection.AssemblyVersionAttribute("1.2.3.0")]
+[assembly: System.Reflection.AssemblyVersionAttribute("1.4.0.0")]
 
 // 由 MSBuild WriteCodeFragment 类生成。
 

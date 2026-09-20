@@ -30,6 +30,19 @@ namespace TmdbStatusBadge.Api
     }
 
     /// <summary>
+    /// POST /TmdbStatusBadge/RegionOverride
+    /// 设置（或清除）某一部剧的手动覆盖地区标签。
+    /// Region 传 "Auto" 表示清除覆盖、恢复自动判断；传 "Domestic" / "EastAsia" / "Western" 表示强制指定。
+    /// </summary>
+    [Route("/TmdbStatusBadge/RegionOverride", "POST", Summary = "设置某部剧的手动覆盖地区标签")]
+    public class SetSeriesRegionOverride : IReturnVoid
+    {
+        public string SeriesId { get; set; } = string.Empty;
+
+        public string Region { get; set; } = "Auto";
+    }
+
+    /// <summary>
     /// 返回给前端页面用的精简 DTO，字符串类型的状态比枚举更方便 JS 那边直接判断/显示。
     /// </summary>
     public class SeriesStatusDto
@@ -44,6 +57,13 @@ namespace TmdbStatusBadge.Api
         public string? Override { get; set; }
 
         public string EffectiveStatus { get; set; } = string.Empty;
+
+        public string AutoRegion { get; set; } = string.Empty;
+
+        /// <summary>null 表示地区标签没有手动覆盖过</summary>
+        public string? RegionOverride { get; set; }
+
+        public string EffectiveRegion { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -67,7 +87,10 @@ namespace TmdbStatusBadge.Api
                     Name = x.Name,
                     AutoStatus = x.AutoStatus.ToString(),
                     Override = x.Override?.ToString(),
-                    EffectiveStatus = x.EffectiveStatus.ToString()
+                    EffectiveStatus = x.EffectiveStatus.ToString(),
+                    AutoRegion = x.AutoRegion.ToString(),
+                    RegionOverride = x.RegionOverride?.ToString(),
+                    EffectiveRegion = x.EffectiveRegion.ToString()
                 })
                 .ToList();
         }
@@ -93,6 +116,30 @@ namespace TmdbStatusBadge.Api
             };
 
             plugin.BadgeService.SetManualOverride(seriesId, status);
+        }
+
+        public void Post(SetSeriesRegionOverride request)
+        {
+            var plugin = Plugin.Instance;
+            if (plugin == null)
+            {
+                return;
+            }
+
+            if (!Guid.TryParse(request.SeriesId, out var seriesId))
+            {
+                return;
+            }
+
+            RegionTag? region = request.Region switch
+            {
+                "Domestic" => RegionTag.Domestic,
+                "EastAsia" => RegionTag.EastAsia,
+                "Western" => RegionTag.Western,
+                _ => null // "Auto" 或其它任何值都当成"清除覆盖"处理
+            };
+
+            plugin.BadgeService.SetRegionOverride(seriesId, region);
         }
     }
 }

@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "ih5+fjvzb2A=",
+  "dgSpecHash": "wiKp+jz79RA=",
   "success": true,
-  "projectFilePath": "C:\\Users\\向南\\Downloads\\TmdbStatusBadge14\\TmdbStatusBadge\\TmdbStatusBadge.csproj",
+  "projectFilePath": "C:\\Users\\向南\\Downloads\\TmdbStatusBadge17\\TmdbStatusBadge\\TmdbStatusBadge.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\向南\\.nuget\\packages\\skiasharp\\2.88.7\\skiasharp.2.88.7.nupkg.sha512",
     "C:\\Users\\向南\\.nuget\\packages\\skiasharp.nativeassets.linux\\2.88.7\\skiasharp.nativeassets.linux.2.88.7.nupkg.sha512",

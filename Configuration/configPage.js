@@ -51,6 +51,9 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-select'],
             view.querySelector('#FullMetadataRefreshOnChange').checked = !!config.FullMetadataRefreshOnChange;
             view.querySelector('#BadgePosition').value = config.BadgePosition;
             view.querySelector('#BadgeScalePercent').value = config.BadgeScalePercent;
+            view.querySelector('#EnableRegionTag').checked = !!config.EnableRegionTag;
+            view.querySelector('#RegionTagPosition').value = config.RegionTagPosition;
+            view.querySelector('#RegionTagScalePercent').value = config.RegionTagScalePercent;
             view.querySelector('#TmdbRequestIntervalMs').value = config.TmdbRequestIntervalMs;
             view.querySelector('#CacheHours').value = config.CacheHours;
 
@@ -86,6 +89,9 @@ define(['loading', 'emby-input', 'emby-button', 'emby-checkbox', 'emby-select'],
             // 整个保存请求失败，这里兜底一个默认值，避免拖累其它字段存不上。
             config.BadgePosition = safeInt(view.querySelector('#BadgePosition').value, 3);
             config.BadgeScalePercent = safeInt(view.querySelector('#BadgeScalePercent').value, 26);
+            config.EnableRegionTag = view.querySelector('#EnableRegionTag').checked;
+            config.RegionTagPosition = safeInt(view.querySelector('#RegionTagPosition').value, 0);
+            config.RegionTagScalePercent = safeInt(view.querySelector('#RegionTagScalePercent').value, 22);
             config.TmdbRequestIntervalMs = safeInt(view.querySelector('#TmdbRequestIntervalMs').value, 300);
             config.CacheHours = safeInt(view.querySelector('#CacheHours').value, 24);
 

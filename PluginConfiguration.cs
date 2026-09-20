@@ -46,5 +46,14 @@ namespace TmdbStatusBadge
         /// 关闭时（默认）只是轻量地通知 Emby"这个项目的图片变了"，不动其它元数据。
         /// </summary>
         public bool FullMetadataRefreshOnChange { get; set; } = false;
+
+        /// <summary>是否显示地区标签（国产/日韩/欧美）</summary>
+        public bool EnableRegionTag { get; set; } = false;
+
+        /// <summary>地区标签位置：0=左上 1=右上 2=左下 3=右下。默认跟完结角标错开，不重叠</summary>
+        public int RegionTagPosition { get; set; } = 0;
+
+        /// <summary>地区标签宽度占海报宽度的百分比</summary>
+        public int RegionTagScalePercent { get; set; } = 22;
     }
 }

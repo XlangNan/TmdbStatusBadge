@@ -29,6 +29,14 @@ namespace TmdbStatusBadge.Tmdb
         [JsonPropertyName("seasons")]
         public List<TmdbSeasonRef> Seasons { get; set; } = new();
 
+        /// <summary>出品国家的 ISO 3166-1 代码，比如 ["CN"]、["US"]、["KR"]</summary>
+        [JsonPropertyName("origin_country")]
+        public List<string> OriginCountry { get; set; } = new();
+
+        /// <summary>原始语言的 ISO 639-1 代码，比如 "zh"、"en"、"ko"、"ja"</summary>
+        [JsonPropertyName("original_language")]
+        public string OriginalLanguage { get; set; } = string.Empty;
+
         public bool IsEnded => Status is "Ended" or "Canceled";
     }
 

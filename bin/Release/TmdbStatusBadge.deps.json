@@ -6,7 +6,7 @@
   "compilationOptions": {},
   "targets": {
     ".NETCoreApp,Version=v6.0": {
-      "TmdbStatusBadge/1.2.3.0": {
+      "TmdbStatusBadge/1.4.0.0": {
         "dependencies": {
           "SkiaSharp": "2.88.7",
           "SkiaSharp.NativeAssets.Linux": "2.88.7"
@@ -85,7 +85,7 @@
     }
   },
   "libraries": {
-    "TmdbStatusBadge/1.2.3.0": {
+    "TmdbStatusBadge/1.4.0.0": {
       "type": "project",
       "serviceable": false,
       "sha512": ""

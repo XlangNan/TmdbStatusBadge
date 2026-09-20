@@ -52,13 +52,23 @@ namespace TmdbStatusBadge
 
         private void OnItemChanged(object? sender, ItemChangeEventArgs e)
         {
-            if (!Configuration.Enabled || !Configuration.EnableEventTrigger)
+            try
             {
-                return;
-            }
+                if (!Configuration.Enabled || !Configuration.EnableEventTrigger)
+                {
+                    return;
+                }
 
-            // Episode 或 Series 变化都触发；BadgeService 内部会找到所属 Series 再处理
-            BadgeService.EnqueueIncrementalCheck(e.Item);
+                // Episode 或 Series 变化都触发；BadgeService 内部会找到所属 Series 再处理
+                BadgeService.EnqueueIncrementalCheck(e.Item);
+            }
+            catch (Exception ex)
+            {
+                // 这个方法是被 Emby 同步调用的（不是我们主动发起的），绝对不能让异常
+                // 从这里逃出去——万一真的抛了，很可能会打断 Emby 自己正在执行的入库/
+                // 扫描流程。宁可这次事件白白丢掉、什么都不做，也不能影响 Emby 本身。
+                Logger.ErrorException("[TmdbStatusBadge] 处理库变化事件时出错，已忽略", ex);
+            }
         }
 
         /// <summary>

@@ -15,9 +15,9 @@
       每次发新版本给用户升级时，把这个号往上调一下（比如 1.0.1.0），
       不然 Emby 会认为版本没变，插件目录/更新检测可能不触发。
     -->
-    <Version>1.2.3.0</Version>
-    <AssemblyVersion>1.2.3.0</AssemblyVersion>
-    <FileVersion>1.2.3.0</FileVersion>
+    <Version>1.4.0.0</Version>
+    <AssemblyVersion>1.4.0.0</AssemblyVersion>
+    <FileVersion>1.4.0.0</FileVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -63,6 +63,9 @@
     <EmbeddedResource Include="Assets\badge_ongoing_top_right.png" />
     <EmbeddedResource Include="Assets\badge_ongoing_top_left.png" />
     <EmbeddedResource Include="Assets\badge_ongoing_bottom_right.png" />
+    <EmbeddedResource Include="Assets\region_domestic.png" />
+    <EmbeddedResource Include="Assets\region_eastasia.png" />
+    <EmbeddedResource Include="Assets\region_western.png" />
     <EmbeddedResource Include="Assets\badge_ongoing_bottom_left.png" />
   </ItemGroup>
 
